@@ -1,0 +1,18 @@
+ACME SUPPLIES LTD
+12 Industrial Road, Lahore
+
+INVOICE
+Invoice No: INV-2026-0142
+Invoice Date: 03 March 2026
+Due Date: 02 April 2026
+
+Bill To: Northwind Traders
+
+Description                 Qty   Unit Price    Amount
+ESP32 DevKit V1              10       8.50       85.00
+DS18B20 Temperature Sensor   20       1.75       35.00
+12V PWM Cooling Fan           4      12.00       48.00
+
+                                   Subtotal    168.00
+                                   Tax (10%)    16.80
+                                   TOTAL USD   184.80
