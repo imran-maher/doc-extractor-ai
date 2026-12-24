@@ -7,7 +7,7 @@
 
 A small, production-style API that turns **invoices and receipts** (PDF or plain text) into **validated, structured JSON** using an LLM.
 
-The model output isn't trusted blindly. Every extraction is parsed into a strict Pydantic schema and then cross-checked: line items must add up to the subtotal, and subtotal plus tax must equal the total. Anything that doesn't add up is returned as an `issues` list, so a human or downstream system knows exactly what to review.
+The model output isn't trusted blindly. Every extraction is parsed into a strict Pydantic schema and then cross-checked: line items must add up to the subtotal, and subtotal plus tax must equal the total. Names, document numbers and item descriptions must also appear in the document text. Anything that fails a check is returned as an `issues` list, so a human or downstream system knows exactly what to review.
 
 ## How it works
 
@@ -18,7 +18,9 @@ The model output isn't trusted blindly. Every extraction is parsed into a strict
 
 1. **Text extraction:** `pypdf` pulls text from PDFs. Plain-text uploads are read directly.
 2. **Structured output:** a PydanticAI agent with `output_type=ExtractedDocument` forces the model to return data matching the schema. Invalid output is retried automatically.
-3. **Validation:** deterministic checks in `app/validation.py` catch misread numbers and impossible dates.
+3. **Validation:** deterministic checks in `app/validation.py` catch misread numbers, impossible dates and text that is not in the document.
+
+If the model still returns invalid data after two retries, the API answers with status `502` and a clear message.
 
 ## Example
 
@@ -101,6 +103,7 @@ samples/             # Example documents
 
 ## Limitations and next steps
 
+- `is_consistent: true` means the checks passed, not that every value is right. For example, the customer's name used as the vendor is not caught.
 - Scanned (image-only) PDFs need OCR first. Adding a vision model or Tesseract step is the natural next feature.
 - Add persistence (PostgreSQL + SQLAlchemy) to store extractions and review status.
 - Add per-field confidence and a review endpoint for flagged documents.

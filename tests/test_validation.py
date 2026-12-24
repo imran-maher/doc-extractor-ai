@@ -2,7 +2,7 @@ from datetime import date
 from decimal import Decimal
 
 from app.schemas import DocumentType, ExtractedDocument, LineItem
-from app.validation import validate_document
+from app.validation import find_missing_text, validate_document
 
 
 def make_doc(**overrides) -> ExtractedDocument:
@@ -63,3 +63,28 @@ def test_due_date_before_issue_date():
 
 def test_lowercase_currency_is_flagged():
     assert [i.field for i in validate_document(make_doc(currency="usd"))] == ["currency"]
+
+
+SOURCE = """ACME   SUPPLIES
+Invoice INV-001
+Bill To: Northwind Traders
+Widget  2
+Gadget  1"""
+
+
+def test_text_found_despite_case_and_spacing():
+    assert find_missing_text(make_doc(document_number="INV-001"), SOURCE) == []
+
+
+def test_changed_text_is_reported():
+    doc = make_doc(vendor_name="Acme Holdings", document_number="INV-007")
+    assert [i.field for i in find_missing_text(doc, SOURCE)] == ["vendor_name", "document_number"]
+
+
+def test_empty_text_fields_are_not_reported():
+    assert find_missing_text(make_doc(vendor_name=None), SOURCE) == []
+
+
+def test_name_from_another_field_is_not_caught():
+    """Known limit: the customer's name is on the page, so it passes."""
+    assert find_missing_text(make_doc(vendor_name="Northwind Traders"), SOURCE) == []

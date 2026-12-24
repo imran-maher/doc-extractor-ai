@@ -2,6 +2,7 @@
 
 LLMs can misread numbers, so every extraction is cross-checked:
 line items should add up to the subtotal, and subtotal + tax should equal the total.
+Names and numbers copied as text should also appear in the document itself.
 """
 
 from __future__ import annotations
@@ -63,3 +64,24 @@ def validate_document(doc: ExtractedDocument) -> list[ValidationIssue]:
         issues.append(ValidationIssue(field="currency", message="currency should be an ISO 4217 code"))
 
     return issues
+
+
+def _normalize(value: str) -> str:
+    return " ".join(value.casefold().split())
+
+
+def find_missing_text(doc: ExtractedDocument, source: str) -> list[ValidationIssue]:
+    """Report text values that do not appear in the source document.
+
+    This catches invented or changed names. It cannot catch a value that is on the
+    page but belongs to another field, such as the customer's name used as the vendor.
+    """
+    values = [("vendor_name", doc.vendor_name), ("document_number", doc.document_number)]
+    values += [(f"line_items[{i}].description", item.description) for i, item in enumerate(doc.line_items)]
+
+    text = _normalize(source)
+    return [
+        ValidationIssue(field=field, message=f'"{value}" does not appear in the document')
+        for field, value in values
+        if value and _normalize(value) not in text
+    ]

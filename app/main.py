@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
-from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi import FastAPI, File, HTTPException, Request, UploadFile
+from fastapi.responses import JSONResponse
 
 from app.config import settings
-from app.extraction import extract_document
+from app.extraction import ExtractionFailedError, extract_document
 from app.schemas import ExtractionResponse, TextExtractionRequest
 from app.text import EmptyDocumentError, UnsupportedFileError, file_to_text
 
@@ -14,6 +15,11 @@ app = FastAPI(
     description="Turn invoices and receipts into validated, structured JSON with an LLM.",
     version="0.1.0",
 )
+
+
+@app.exception_handler(ExtractionFailedError)
+async def extraction_failed(request: Request, exc: ExtractionFailedError) -> JSONResponse:
+    return JSONResponse(status_code=502, content={"detail": str(exc)})
 
 
 @app.get("/health")
