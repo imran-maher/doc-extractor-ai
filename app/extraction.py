@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 from pydantic_ai import Agent
+from pydantic_ai.exceptions import UnexpectedModelBehavior
 
 from app.config import settings
 from app.schemas import ExtractedDocument, ExtractionResponse
-from app.validation import validate_document
+from app.validation import find_missing_text, validate_document
 
 SYSTEM_PROMPT = """\
 You extract structured data from invoices and receipts.
@@ -31,8 +32,17 @@ extraction_agent = Agent(
 )
 
 
+class ExtractionFailedError(Exception):
+    """The model did not return data matching the schema, even after retries."""
+
+
 async def extract_document(text: str) -> ExtractionResponse:
-    result = await extraction_agent.run(f"Document text:\n\n{text}")
+    try:
+        result = await extraction_agent.run(f"Document text:\n\n{text}")
+    except UnexpectedModelBehavior as exc:
+        raise ExtractionFailedError(
+            "The model could not return valid data for this document. Try again or enter it by hand."
+        ) from exc
     document = result.output
-    issues = validate_document(document)
+    issues = validate_document(document) + find_missing_text(document, text)
     return ExtractionResponse(data=document, issues=issues, is_consistent=not issues)
